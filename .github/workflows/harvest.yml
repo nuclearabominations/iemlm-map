@@ -1,16 +1,20 @@
 name: Harvest Setlist.fm candidates
 
-# Manual only for now. A schedule will be added after two successful manual runs.
+# Nightly: picks the next unfinished year (2024 backwards). Manual runs may force a year.
+# Working files live on Drive (Apps Script bridge) when DRIVE_BRIDGE_URL is set,
+# otherwise on the `harvest` branch (temporary fallback).
 on:
+  schedule:
+    - cron: "17 2 * * *"
   workflow_dispatch:
     inputs:
       year:
-        description: "Year to harvest (1976-2026)"
-        required: true
-        type: number
+        description: "Year to harvest (empty = next unfinished year)"
+        required: false
+        default: ""
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: harvest
@@ -31,13 +35,37 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Pull working files from Drive
-        run: python3 harvester/drive_sync.py pull --year "${{ inputs.year }}"
+      - name: Restore working files
+        run: |
+          if [ -n "$DRIVE_BRIDGE_URL" ]; then
+            python3 harvester/drive_sync.py pull
+          else
+            git fetch origin harvest --depth=1 && git checkout origin/harvest -- harvester/out harvester/cache || true
+          fi
+          YEAR="${{ inputs.year }}"
+          if [ -z "$YEAR" ]; then
+            YEAR=$(python3 -c "import json,pathlib;p=pathlib.Path('harvester/out/_state.json');s=json.loads(p.read_text()) if p.exists() else {};print(next((y for y in range(2024,1975,-1) if not s.get(str(y),{}).get('download_complete')),0))")
+          fi
+          echo "YEAR=$YEAR" >> "$GITHUB_ENV"
+          if [ -n "$DRIVE_BRIDGE_URL" ] && [ "$YEAR" != "0" ]; then python3 harvester/drive_sync.py pull --year "$YEAR"; fi
       - name: Harvest
+        if: env.YEAR != '0'
         env:
           SETLISTFM_API_KEY: ${{ secrets.SETLISTFM_API_KEY }}
-          PYTHONUNBUFFERED: "1"
-        run: python3 -u harvester/harvest_setlistfm.py --year "${{ inputs.year }}" --time-budget-min 60
-      - name: Push working files to Drive
-        if: always()
-        run: python3 harvester/drive_sync.py push --year "${{ inputs.year }}"
+        run: python3 -u harvester/harvest_setlistfm.py --year "$YEAR" --time-budget-min 60
+      - name: Save working files
+        if: always() && env.YEAR != '0'
+        run: |
+          if [ -n "$DRIVE_BRIDGE_URL" ]; then
+            python3 harvester/drive_sync.py push --year "$YEAR"
+          else
+            git config user.name "iemlm-harvester"
+            git config user.email "actions@users.noreply.github.com"
+            cp -r harvester/out harvester/cache /tmp/
+            git reset -q --hard && git clean -fdq
+            git fetch origin harvest --depth=1 && git checkout -B harvest origin/harvest
+            mkdir -p harvester && rm -rf harvester/out harvester/cache && cp -r /tmp/out /tmp/cache harvester/
+            git add harvester/out harvester/cache
+            git commit -m "Harvest IT $YEAR (candidate_unverified)" || echo "nothing to commit"
+            git push origin HEAD:harvest
+          fi

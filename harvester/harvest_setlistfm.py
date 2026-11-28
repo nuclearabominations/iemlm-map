@@ -157,12 +157,19 @@ def classify_rows(rows, index, tag_cache, known, lookup=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--year", type=int, required=True)
+    ap.add_argument("--year", type=int, help="omit (or 0) to pick the next unfinished year, 2024 backwards")
     ap.add_argument("--time-budget-min", type=float, default=60)
     args = ap.parse_args()
     key = os.environ.get("SETLISTFM_API_KEY")
     if not key:
         sys.exit("SETLISTFM_API_KEY is not set")
+    if not args.year:
+        state = load_json(OUT_DIR / "_state.json", {})
+        args.year = next((y for y in range(2024, 1975, -1)
+                          if not state.get(str(y), {}).get("download_complete")), 0)
+        if not args.year:
+            sys.exit("all years 1976-2024 downloaded")
+        print(f"auto-selected year {args.year}", flush=True)
     if not 1976 <= args.year <= 2026:
         sys.exit("year out of scope (1976-2026)")
     started = time.monotonic()
@@ -179,7 +186,13 @@ def main():
         while day <= last and elapsed() < args.time_budget_min * 0.75:
             k = day.isoformat()
             if k not in raw["days"]:
-                raw["days"][k] = fetch_day(day, key)
+                try:
+                    raw["days"][k] = fetch_day(day, key)
+                except urllib.error.HTTPError as e:
+                    if e.code != 429:
+                        raise
+                    print(f"Setlist.fm daily quota reached at {k}: download resumes on the next run", flush=True)
+                    break
                 if len(raw["days"]) % 30 == 0:
                     print(f"days {len(raw['days'])}, setlists {sum(map(len, raw['days'].values()))} ({elapsed():.1f} min)", flush=True)
                     raw_file.write_bytes(gzip.compress(json.dumps(raw).encode()))

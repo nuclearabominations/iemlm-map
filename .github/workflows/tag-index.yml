@@ -1,16 +1,20 @@
 name: Build MusicBrainz genre index
 
-# Manual only for now. A schedule will be added after two successful manual runs.
+# Nightly until every tag slice is complete, then it exits in a minute.
+# Working files live on Drive (Apps Script bridge) when DRIVE_BRIDGE_URL is set,
+# otherwise on the `harvest` branch (temporary fallback).
 on:
+  schedule:
+    - cron: "41 4 * * *"
   workflow_dispatch:
     inputs:
       budget:
-        description: "Minutes of work before saving (max 80)"
+        description: "Minutes of work before saving"
         required: false
         default: "55"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: harvest
@@ -31,12 +35,28 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Pull working files from Drive
-        run: python3 harvester/drive_sync.py pull 
+      - name: Restore working files
+        run: |
+          if [ -n "$DRIVE_BRIDGE_URL" ]; then
+            python3 harvester/drive_sync.py pull
+          else
+            git fetch origin harvest --depth=1 && git checkout origin/harvest -- harvester/out harvester/cache || true
+          fi
       - name: Build index
-        env:
-          PYTHONUNBUFFERED: "1"
-        run: python3 -u harvester/build_tag_index.py --time-budget-min "${{ inputs.budget }}"
-      - name: Push working files to Drive
+        run: python3 -u harvester/build_tag_index.py --time-budget-min "${{ inputs.budget || '55' }}"
+      - name: Save working files
         if: always()
-        run: python3 harvester/drive_sync.py push 
+        run: |
+          if [ -n "$DRIVE_BRIDGE_URL" ]; then
+            python3 harvester/drive_sync.py push
+          else
+            git config user.name "iemlm-harvester"
+            git config user.email "actions@users.noreply.github.com"
+            cp -r harvester/out harvester/cache /tmp/
+            git reset -q --hard && git clean -fdq
+            git fetch origin harvest --depth=1 && git checkout -B harvest origin/harvest
+            mkdir -p harvester && rm -rf harvester/out harvester/cache && cp -r /tmp/out /tmp/cache harvester/
+            git add harvester/out harvester/cache
+            git commit -m "MusicBrainz genre index update" || echo "nothing to commit"
+            git push origin HEAD:harvest
+          fi
