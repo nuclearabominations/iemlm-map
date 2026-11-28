@@ -45,7 +45,7 @@ def http_json(url, headers, retries=4):
             if e.code == 404:
                 return None
             if e.code in (429, 500, 502, 503) and attempt < retries - 1:
-                time.sleep(5 * (attempt + 1))
+                time.sleep(10 * (attempt + 1))
                 continue
             raise
         except urllib.error.URLError:
@@ -70,7 +70,10 @@ def mb_tags(mbid, cache):
     if mbid in cache:
         return cache[mbid]
     time.sleep(1.1)  # MusicBrainz: max 1 request/second
-    data = http_json(MB_API.format(mbid=mbid), {"Accept": "application/json"}) or {}
+    try:
+        data = http_json(MB_API.format(mbid=mbid), {"Accept": "application/json"}) or {}
+    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, ValueError):
+        return None  # temporary failure: not cached, retried on a later run
     tags = sorted({t["name"] for t in data.get("tags", []) + data.get("genres", []) if t.get("count", 1) > 0})
     cache[mbid] = tags
     return tags
@@ -147,7 +150,7 @@ def main():
             seen.add(k)
             deduped.append(r)
 
-    lookups, candidates, unknown = 0, [], []
+    lookups, mb_failures, candidates, unknown = 0, 0, [], []
     for r in deduped:
         if r["artist_mbid"] not in cache and (lookups >= args.max_mb_lookups or over_budget()):
             r["genre_signal"], r["tags"] = "pending_lookup", []
@@ -156,6 +159,14 @@ def main():
         if r["artist_mbid"] and r["artist_mbid"] not in cache:
             lookups += 1
         tags = mb_tags(r["artist_mbid"], cache)
+        if tags is None:
+            mb_failures += 1
+            r["genre_signal"], r["tags"] = "pending_lookup", []
+            unknown.append(r)
+            if mb_failures >= 25:
+                print("MusicBrainz unavailable: remaining artists left as pending_lookup", flush=True)
+                args.max_mb_lookups = lookups  # stop new lookups, keep classifying cached artists
+            continue
         bucket = classify(tags)
         r["tags"] = tags[:12]
         if bucket:
