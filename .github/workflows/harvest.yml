@@ -29,7 +29,7 @@ jobs:
       - name: Use the latest harvester code from main
         run: |
           git fetch origin main --depth=1
-          git checkout origin/main -- harvester/harvest_setlistfm.py
+          git checkout origin/main -- harvester/harvest_setlistfm.py harvester/build_tag_index.py harvester/known_venues.json
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -42,6 +42,6 @@ jobs:
         run: |
           git config user.name "iemlm-harvester"
           git config user.email "actions@users.noreply.github.com"
-          git add harvester/out harvester/cache
+          git add harvester/out harvester/cache harvester/known_venues.json
           git commit -m "Harvest IT ${{ inputs.year }} (candidate_unverified)" || echo "nothing to commit"
           git push origin HEAD:harvest
