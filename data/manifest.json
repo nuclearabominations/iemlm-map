@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "release_status": "candidate_not_deployed",
+  "version": "2.0.0-beta.1",
+  "generated_at_utc": "2026-11-04T16:38:58.707Z",
+  "source_sha256": "d1279318d60724bbd9f172327ee3bba50ebc02865af6cdcacc54ea61bfae9d57",
+  "sources": {
+    "events": {
+      "spreadsheet_id": "1LSR5Mh5O1WXOvvGhabDjvCqrAD2H4HMrQOZawKlvVz4",
+      "tab": "Events"
+    },
+    "venues": {
+      "spreadsheet_id": "1ZZ2WkOa2NQiIBDg1yYoj0U9M6VDmU91PMMOHczCFRYo",
+      "tab": "Venues"
+    }
+  },
+  "counts": {
+    "concerts": 700,
+    "performances": 1859
+  },
+  "files": {
+    "concerts.json": "1950e92a1382adb5d6f21217056191716b69c4b67e973da1659a205ea907f19f",
+    "report.json": "000f7ef75e0744727cf2c389a2734492ce07a42440604a9e494238793b27832e"
+  }
+}

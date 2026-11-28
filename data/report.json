@@ -1,0 +1,76 @@
+{
+  "generated_at_utc": "2026-11-04T16:38:58.707Z",
+  "schema": 1,
+  "performances_verified": 1859,
+  "concerts": 700,
+  "mapped_concerts": 518,
+  "unmapped_concerts": 182,
+  "mapped_performances": 1453,
+  "unmapped_performances": 406,
+  "unmatched_venues_concerts": 10,
+  "unmatched_venues_performances": 29,
+  "unmatched_venue_names": 5,
+  "verified_venues": 196,
+  "venues_with_coordinates": 99,
+  "ignored_unverified_rows": 156,
+  "years": [
+    2024,
+    2025,
+    2026
+  ],
+  "genres": [
+    "black metal",
+    "death metal",
+    "experimental",
+    "grindcore",
+    "noise/experimental",
+    "thrash metal"
+  ],
+  "regions": [
+    "Abruzzo",
+    "Calabria",
+    "Campania",
+    "Emilia-Romagna",
+    "Friuli-Venezia Giulia",
+    "Lazio",
+    "Liguria",
+    "Lombardia",
+    "Marche",
+    "Molise",
+    "Piemonte",
+    "Puglia",
+    "Sardegna",
+    "Sicilia",
+    "Toscana",
+    "Trentino-Alto Adige",
+    "Umbria",
+    "Veneto"
+  ],
+  "unmatched_venues_top": [
+    {
+      "venue": "Audiodrome",
+      "city": "Moncalieri",
+      "performances": 13
+    },
+    {
+      "venue": "Viper Theatre",
+      "city": "Firenze",
+      "performances": 13
+    },
+    {
+      "venue": "Metal Valley Fest",
+      "city": "Montebello Vicentino",
+      "performances": 1
+    },
+    {
+      "venue": "ALIBI",
+      "city": "Palermo",
+      "performances": 1
+    },
+    {
+      "venue": "Corte dei Miracoli",
+      "city": "Siena",
+      "performances": 1
+    }
+  ]
+}

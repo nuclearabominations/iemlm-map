@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Italian Extreme Metal Live Map · Beta</title>
+  <meta name="description" content="Geographic archive of documented death, thrash, black, grindcore and noise concerts in Italy, 1976–2026. Every performance linked to a verifiable source.">
+  <meta name="theme-color" content="#101010">
+  <link rel="icon" href="assets/nuclear-abominations-logo.png">
+  <link rel="preload" href="fonts/rubik-distressed.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/special-elite.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="site-shell">
+  <header class="topbar">
+    <a class="na-lockup" href="https://www.nuclearabominations.com/" target="_blank" rel="noopener noreferrer" aria-label="Nuclear Abominations">
+      <img class="brand-logo" src="assets/nuclear-abominations-logo.png" alt="Nuclear Abominations" width="64" height="62">
+    </a>
+    <span class="project-divider" aria-hidden="true"></span>
+    <div class="brand-copy">
+      <p class="eyebrow">Geographic archive · Italy · 1976—2026</p>
+      <h1>Italian Extreme Metal <em>Live Map</em></h1>
+    </div>
+    <div class="source-status"><span aria-hidden="true">◆</span> Live archive</div>
+  </header>
+
+  <section class="beta-notice" role="note">
+    <strong>Public beta</strong>
+    <span>The archive is growing: data, venues and interface are still being verified. Spotted a missing gig or a mistake?</span>
+    <a id="feedbackLink" class="feedback-link" href="#" target="_blank" rel="noopener noreferrer">Send feedback ↗</a>
+  </section>
+
+  <section class="identity-rail" aria-hidden="true">
+    <span>Nuclear Abominations archive · File 001</span>
+    <div><b>Death</b><i></i><b>Thrash</b><i></i><b>Black</b><i></i><b>Grind</b><i></i><b>Noise</b></div>
+    <span>Live cartography · Italy</span>
+  </section>
+
+  <section class="control-deck" aria-label="Archive filters">
+    <div class="timeline-block">
+      <div class="control-heading"><span>Documented period</span><strong id="periodLabel">1976—2026</strong></div>
+      <div class="dual-range">
+        <div class="range-track"><div class="range-fill" id="rangeFill"></div></div>
+        <input type="range" id="fromYear" min="1976" max="2026" value="1976" aria-label="From year">
+        <input type="range" id="toYear" min="1976" max="2026" value="2026" aria-label="To year">
+      </div>
+      <div class="range-ends"><span>1976</span><span>2026</span></div>
+      <div class="preset-row" id="presets">
+        <button type="button" data-from="1976" data-to="1979">1976 — 79</button>
+        <button type="button" data-from="1980" data-to="1989">1980 — 89</button>
+        <button type="button" data-from="1990" data-to="1999">1990 — 99</button>
+        <button type="button" data-from="2000" data-to="2009">2000 — 09</button>
+        <button type="button" data-from="2010" data-to="2019">2010 — 19</button>
+        <button type="button" data-from="2020" data-to="2026">2020 — 26</button>
+        <button type="button" data-from="2022" data-to="2026">5 years</button>
+        <button type="button" data-from="1976" data-to="2026">All years</button>
+        <button type="button" id="playBtn">▶ Play</button>
+      </div>
+      <p class="coverage-note" id="coverageNote"></p>
+    </div>
+    <div class="genre-block">
+      <span class="control-label">Included genres</span>
+      <div class="genre-toggles" id="genreToggles"></div>
+    </div>
+    <div class="search-block">
+      <label for="search">Search the archive</label>
+      <div class="search-input"><span aria-hidden="true">⌕</span><input id="search" type="search" autocomplete="off" placeholder="Artist, venue or city…"></div>
+      <div class="secondary-filters">
+        <select id="region" aria-label="Region"><option value="">All regions</option></select>
+        <select id="minConcerts" aria-label="Minimum concerts per venue">
+          <option value="1">≥ 1 concert</option><option value="2">≥ 2 concerts</option><option value="5">≥ 5 concerts</option><option value="10">≥ 10 concerts</option>
+        </select>
+      </div>
+      <button type="button" class="reset-btn" id="resetBtn">Reset filters</button>
+    </div>
+  </section>
+
+  <section class="map-stage">
+    <div class="map-statbar" id="statbar" aria-live="polite"></div>
+    <div id="map" role="region" aria-label="Map of concert venues"></div>
+    <aside class="venue-drawer" id="drawer" hidden aria-label="Venue file">
+      <button type="button" class="drawer-close" id="drawerClose" aria-label="Close venue panel">×</button>
+      <div id="drawerBody"></div>
+    </aside>
+  </section>
+
+  <section class="archive-list">
+    <div class="list-head">
+      <div>
+        <h2>Documented concerts</h2>
+        <p id="listStatus">Loading…</p>
+      </div>
+      <div class="list-tabs" role="tablist">
+        <button type="button" role="tab" class="active" data-geo="">All</button>
+        <button type="button" role="tab" data-geo="unmapped">Venue not yet on the map</button>
+      </div>
+    </div>
+    <div class="concert-grid" id="concerts"></div>
+    <button type="button" class="more-btn" id="moreBtn" hidden>Show more</button>
+  </section>
+
+  <footer class="site-footer">
+    <div class="credits">
+      <a href="https://www.nuclearabominations.com/" target="_blank" rel="noopener noreferrer">Nuclear Abominations ↗</a>
+      <span>Design &amp; development: Streetcleaner Studios</span>
+    </div>
+    <div class="attributions">
+      <span>Sources:</span> linked in every concert ·
+      <a href="https://www.setlist.fm/" target="_blank" rel="noopener noreferrer">Setlist.fm</a> ·
+      <a href="https://musicbrainz.org/" target="_blank" rel="noopener noreferrer">MusicBrainz</a> ·
+      Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors
+    </div>
+    <div class="version" id="version"></div>
+  </footer>
+</main>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
