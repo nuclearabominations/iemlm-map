@@ -10,36 +10,33 @@ on:
         default: "55"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: harvest
   cancel-in-progress: false
+
+env:
+  DRIVE_BRIDGE_URL: ${{ secrets.DRIVE_BRIDGE_URL }}
+  DRIVE_BRIDGE_TOKEN: ${{ secrets.DRIVE_BRIDGE_TOKEN }}
 
 jobs:
   index:
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
-      - name: Check out the harvest branch
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          ref: harvest
           fetch-depth: 1
-      - name: Use the latest harvester code from main
-        run: |
-          git fetch origin main --depth=1
-          git checkout origin/main -- harvester/harvest_setlistfm.py harvester/build_tag_index.py harvester/known_venues.json
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Pull working files from Drive
+        run: python3 harvester/drive_sync.py pull 
       - name: Build index
+        env:
+          PYTHONUNBUFFERED: "1"
         run: python3 -u harvester/build_tag_index.py --time-budget-min "${{ inputs.budget }}"
-      - name: Commit results to the harvest branch
+      - name: Push working files to Drive
         if: always()
-        run: |
-          git config user.name "iemlm-harvester"
-          git config user.email "actions@users.noreply.github.com"
-          git add harvester/out harvester/cache harvester/known_venues.json
-          git commit -m "MusicBrainz genre index update" || echo "nothing to commit"
-          git push origin HEAD:harvest
+        run: python3 harvester/drive_sync.py push 

@@ -32,10 +32,10 @@ Static site: plain HTML, CSS and JavaScript, no build step, no server code, no s
 
 ## Backfill harvester (discovery only)
 
-Two manual workflows write to the `harvest` branch (no site deploy):
+Two manual workflows. Working files (genre index, raw Setlist.fm cache, candidates) live in the Drive folder IEMLM / Population / Harvest, reached through the Apps Script bridge `harvester/drive_bridge.gs` (secrets `DRIVE_BRIDGE_URL`, `DRIVE_BRIDGE_TOKEN`). Nothing is committed to this repository by the workflows:
 
-1. **Build MusicBrainz genre index** (`harvester/build_tag_index.py`): pages the MusicBrainz artist search for the map's genre tags (death, black, thrash, grind and their subgenres, plus harsh noise / power electronics / death industrial) and stores `cache/extreme_index.json`. Resumable; run until all tags are complete, then occasionally to refresh.
-2. **Harvest Setlist.fm candidates** (`harvester/harvest_setlistfm.py --year`): downloads every Italian setlist of the year day by day (resumable raw cache), keeps artists in the index or with extreme MusicBrainz tags, plus untagged artists at venues that host extreme artists or are already in the archive (`known_venues.json`). Output `out/IT-<year>.json`.
+1. **Build MusicBrainz genre index** (`harvester/build_tag_index.py`): pages the MusicBrainz artist search for the map's genre tags (death, black, thrash, grind and their subgenres, plus harsh noise / power electronics / death industrial) and stores `extreme_index.json`. Resumable; run until all tags are complete, then occasionally to refresh.
+2. **Harvest Setlist.fm candidates** (`harvester/harvest_setlistfm.py --year`): downloads every Italian setlist of the year day by day (resumable raw cache), keeps artists in the index or with extreme MusicBrainz tags, plus untagged artists at venues that host extreme artists or are already in the archive (`known_venues.json`). Output `out__IT-<year>.json` on Drive.
 
 Every row is `candidate_unverified`. Verification against direct sources happens afterwards; only verified rows reach the Events sheet on Drive. Genre authority: Metal Archives for metal; for harsh noise / power electronics (not covered by Metal Archives) label, Discogs or Bandcamp pages.
 
