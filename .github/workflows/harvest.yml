@@ -1,0 +1,46 @@
+name: Harvest Setlist.fm candidates
+
+# Manual only for now. A schedule will be added after two successful manual runs.
+on:
+  workflow_dispatch:
+    inputs:
+      year:
+        description: "Year to harvest (1976-2026)"
+        required: true
+        type: number
+
+permissions:
+  contents: write
+
+concurrency:
+  group: harvest
+  cancel-in-progress: false
+
+jobs:
+  harvest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out the harvest branch
+        uses: actions/checkout@v4
+        with:
+          ref: harvest
+          fetch-depth: 1
+      - name: Use the latest harvester code from main
+        run: |
+          git fetch origin main --depth=1
+          git checkout origin/main -- harvester/harvest_setlistfm.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Harvest
+        env:
+          SETLISTFM_API_KEY: ${{ secrets.SETLISTFM_API_KEY }}
+        run: python3 harvester/harvest_setlistfm.py --year "${{ inputs.year }}"
+      - name: Commit results to the harvest branch
+        run: |
+          git config user.name "iemlm-harvester"
+          git config user.email "actions@users.noreply.github.com"
+          git add harvester/out harvester/cache
+          git commit -m "Harvest IT ${{ inputs.year }} (candidate_unverified)" || echo "nothing to commit"
+          git push origin HEAD:harvest

@@ -29,3 +29,9 @@ Static site: plain HTML, CSS and JavaScript, no build step, no server code, no s
 ## Local preview
 
 `python3 -m http.server 8765` in this folder, then open http://localhost:8765.
+
+## Backfill harvester (discovery only)
+
+`harvester/harvest_setlistfm.py` lists every Setlist.fm setlist in Italy for one year, keeps artists whose MusicBrainz tags match the five genres and writes `harvester/out/IT-<year>.json` on the `harvest` branch (no site deploy). Every row is `candidate_unverified`: verification against direct sources and Metal Archives happens afterwards, and only verified rows reach the Events sheet on Drive.
+
+Run it from GitHub → Actions → "Harvest Setlist.fm candidates" → Run workflow (year). Requires the repository secret `SETLISTFM_API_KEY`. Limits respected: Setlist.fm < 2 req/s, MusicBrainz 1 req/s with cached tags.
