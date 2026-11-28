@@ -62,3 +62,14 @@ function doPost(e) {
   f.createFile(Utilities.newBlob(bytes, 'application/octet-stream', body.name));
   return json_({ok: true, name: body.name, bytes: bytes.length});
 }
+
+/** Run once from the editor: stores FOLDER_ID and a fresh random BRIDGE_TOKEN, shown only in your execution log. */
+function setup() {
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty('FOLDER_ID', '1WBiuPlhpDDcEYwUiJ8bZrQplyPfxXICB');
+  if (!props.getProperty('BRIDGE_TOKEN')) {
+    props.setProperty('BRIDGE_TOKEN', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''));
+  }
+  DriveApp.getFolderById(props.getProperty('FOLDER_ID')).getName(); // triggers Drive authorization
+  Logger.log('Copia questo valore nel segreto GitHub DRIVE_BRIDGE_TOKEN: ' + props.getProperty('BRIDGE_TOKEN'));
+}
