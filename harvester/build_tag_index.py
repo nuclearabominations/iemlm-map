@@ -35,6 +35,8 @@ TAGS = {
     "harsh noise": "noise/experimental", "harsh noise wall": "noise/experimental", "noise": "noise/experimental",
     "power electronics": "noise/experimental", "death industrial": "noise/experimental",
 }
+MAX_OFFSET = 500
+ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 PRIORITY = ["grindcore", "black metal", "death metal", "thrash metal", "noise/experimental"]
 
 
@@ -66,19 +68,32 @@ def main():
     state = json.loads(STATE_FILE.read_text()) if STATE_FILE.exists() else {}
     started, requests = time.monotonic(), 0
 
+    # MusicBrainz search does not page past offset 500, so big tags are split by the first
+    # letters of the artist sort name ("a*", then "aa*"...) until every slice fits.
+    over = lambda: (time.monotonic() - started) / 60 > args.time_budget_min
     for tag in TAGS:
-        st = state.setdefault(tag, {"offset": 0, "done": False, "count": None})
-        while not st["done"]:
-            if (time.monotonic() - started) / 60 > args.time_budget_min:
+        st = state.get(tag)
+        if not isinstance(st, dict) or "slices" not in st:
+            st = state[tag] = {"slices": {"": {"offset": 0, "count": None, "done": False}}}
+        while not over():
+            todo = [k for k, v in st["slices"].items() if not v["done"]]
+            if not todo:
                 break
-            q = urllib.parse.quote(f'tag:"{tag}"')
-            data = fetch(SEARCH.format(q=q, o=st["offset"]))
+            prefix = todo[0]
+            sl = st["slices"][prefix]
+            query = f'tag:"{tag}"' + (f" AND sortname:{prefix}*" if prefix else "")
+            data = fetch(SEARCH.format(q=urllib.parse.quote(query), o=sl["offset"]))
             requests += 1
             time.sleep(1.1)
             if data is None:
-                print(f"{tag}: MusicBrainz unavailable at offset {st['offset']}, will retry next run", flush=True)
+                print(f"{tag} [{prefix}]: MusicBrainz unavailable at offset {sl['offset']}, retry next run", flush=True)
                 break
-            st["count"] = data.get("count", st["count"])
+            sl["count"] = data.get("count", 0)
+            if sl["count"] > MAX_OFFSET and sl["offset"] == 0 and len(prefix) < 3:
+                del st["slices"][prefix]  # too big: split into longer prefixes
+                for ch in ALPHABET:
+                    st["slices"][prefix + ch] = {"offset": 0, "count": None, "done": False}
+                continue
             artists = data.get("artists", [])
             for a in artists:
                 names = {t["name"].lower() for t in a.get("tags", []) if t.get("count", 1) > 0}
@@ -86,19 +101,19 @@ def main():
                 if b:
                     prev = index.get(a["id"])
                     index[a["id"]] = b if prev is None else min(prev, b, key=PRIORITY.index)
-            st["offset"] += len(artists) or 100
-            if not artists or st["offset"] >= (st["count"] or 0):
-                st["done"] = True
+            sl["offset"] += len(artists) or 100
+            if not artists or sl["offset"] >= min(sl["count"], MAX_OFFSET):
+                sl["done"] = True
             if requests % 50 == 0:
-                print(f"{requests} requests, index={len(index)}, {tag} {st['offset']}/{st['count']}", flush=True)
+                print(f"{requests} requests, index={len(index)}, {tag} [{prefix}] {sl['offset']}/{sl['count']}", flush=True)
                 INDEX_FILE.write_text(json.dumps(index, sort_keys=True))
                 STATE_FILE.write_text(json.dumps(state, indent=1, sort_keys=True))
-        if (time.monotonic() - started) / 60 > args.time_budget_min:
+        if over():
             break
 
     INDEX_FILE.write_text(json.dumps(index, sort_keys=True))
     STATE_FILE.write_text(json.dumps(state, indent=1, sort_keys=True))
-    done = sum(1 for s in state.values() if s["done"])
+    done = sum(1 for s in state.values() if isinstance(s, dict) and "slices" in s and all(v["done"] for v in s["slices"].values()))
     print(f"index size {len(index)}; tags complete {done}/{len(TAGS)}; requests this run {requests}", flush=True)
 
 
