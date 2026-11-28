@@ -39,6 +39,11 @@ jobs:
         run: |
           if [ -n "$DRIVE_BRIDGE_URL" ]; then
             python3 harvester/drive_sync.py pull
+            if [ ! -f harvester/cache/extreme_index_state.json ]; then
+              echo "Drive empty: one-time import from the harvest branch"
+              git fetch origin harvest --depth=1 && git checkout origin/harvest -- harvester/out harvester/cache || true
+              echo "MIGRATE_ALL=1" >> "$GITHUB_ENV"
+            fi
           else
             git fetch origin harvest --depth=1 && git checkout origin/harvest -- harvester/out harvester/cache || true
           fi
@@ -49,6 +54,9 @@ jobs:
         run: |
           if [ -n "$DRIVE_BRIDGE_URL" ]; then
             python3 harvester/drive_sync.py push
+            if [ "${MIGRATE_ALL:-}" = "1" ]; then
+              for g in harvester/cache/raw/IT-*.json.gz; do [ -f "$g" ] && y=$(basename "$g" .json.gz) && python3 harvester/drive_sync.py push --year "${y#IT-}"; done
+            fi
           else
             git config user.name "iemlm-harvester"
             git config user.email "actions@users.noreply.github.com"

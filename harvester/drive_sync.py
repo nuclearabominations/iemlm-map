@@ -55,8 +55,11 @@ def main():
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes(base64.b64decode(res["b64"]))
                     print(f"pulled {name} ({path.stat().st_size} bytes)")
+                elif res.get("error") == "not found":
+                    print(f"skip {name}: not on Drive yet")
                 else:
-                    print(f"skip {name}: {res.get('error')}")
+                    failures += 1
+                    print(f"error pull {name}: {res.get('error')}")
             elif path.exists():
                 body = json.dumps({"token": token, "name": name, "b64": base64.b64encode(path.read_bytes()).decode()})
                 res = call(url, body.encode())
