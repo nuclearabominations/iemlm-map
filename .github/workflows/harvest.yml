@@ -19,7 +19,7 @@ concurrency:
 jobs:
   harvest:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
       - name: Check out the harvest branch
         uses: actions/checkout@v4
@@ -36,7 +36,7 @@ jobs:
       - name: Harvest
         env:
           SETLISTFM_API_KEY: ${{ secrets.SETLISTFM_API_KEY }}
-        run: python3 harvester/harvest_setlistfm.py --year "${{ inputs.year }}"
+        run: python3 -u harvester/harvest_setlistfm.py --year "${{ inputs.year }}" --time-budget-min 60
       - name: Commit results to the harvest branch
         run: |
           git config user.name "iemlm-harvester"

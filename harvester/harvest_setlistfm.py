@@ -110,6 +110,8 @@ def harvest(year, key, max_pages):
             break
         total = data.get("total", total)
         rows.extend(parse_setlist(s) for s in data["setlist"] if s.get("eventDate"))
+        if page % 25 == 0:
+            print(f"setlist.fm page {page} / ~{(total or 0) // data.get('itemsPerPage', 20) + 1}", flush=True)
         if page * data.get("itemsPerPage", 20) >= (total or 0):
             break
         page += 1
@@ -122,6 +124,7 @@ def main():
     ap.add_argument("--year", type=int, required=True)
     ap.add_argument("--max-pages", type=int, default=600)
     ap.add_argument("--max-mb-lookups", type=int, default=1500, help="cap new MusicBrainz lookups per run")
+    ap.add_argument("--time-budget-min", type=float, default=60, help="stop lookups and save partial output after this many minutes")
     args = ap.parse_args()
     key = os.environ.get("SETLISTFM_API_KEY")
     if not key:
@@ -133,7 +136,10 @@ def main():
     CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
     cache = json.loads(CACHE_FILE.read_text()) if CACHE_FILE.exists() else {}
 
+    started = time.monotonic()
+    over_budget = lambda: (time.monotonic() - started) / 60 > args.time_budget_min
     rows, total, pages = harvest(args.year, key, args.max_pages)
+    print(f"setlist.fm: total={total} pages={pages} rows={len(rows)} ({(time.monotonic()-started)/60:.1f} min)", flush=True)
     seen, deduped = set(), []
     for r in rows:
         k = (r["date"], r["artist"].lower(), r["venue"].lower(), r["city"].lower())
@@ -143,7 +149,7 @@ def main():
 
     lookups, candidates, unknown = 0, [], []
     for r in deduped:
-        if r["artist_mbid"] not in cache and lookups >= args.max_mb_lookups:
+        if r["artist_mbid"] not in cache and (lookups >= args.max_mb_lookups or over_budget()):
             r["genre_signal"], r["tags"] = "pending_lookup", []
             unknown.append(r)
             continue
@@ -159,6 +165,7 @@ def main():
             r["genre_signal"] = "none"
             unknown.append(r)
         if lookups and lookups % 200 == 0:
+            print(f"musicbrainz lookups={lookups} candidates={len(candidates)} ({(time.monotonic()-started)/60:.1f} min)", flush=True)
             CACHE_FILE.write_text(json.dumps(cache, ensure_ascii=False, indent=0, sort_keys=True))
 
     CACHE_FILE.write_text(json.dumps(cache, ensure_ascii=False, indent=0, sort_keys=True))
