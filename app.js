@@ -205,15 +205,35 @@
     clearInterval(state.playTimer); state.playTimer = null; $('playBtn').textContent = '▶ Play';
   }
 
+  // Ctrl/Cmd + wheel (and trackpad pinch, which browsers report as ctrl+wheel) zooms the map;
+  // a plain wheel keeps scrolling the page and shows a short hint.
+  function bindCtrlWheelZoom() {
+    const box = state.map.getContainer(), hint = el('div', 'zoom-hint', 'Hold Ctrl and scroll to zoom the map');
+    hint.hidden = true; box.append(hint);
+    let hideT, busy = false;
+    box.addEventListener('wheel', e => {
+      if (!(e.ctrlKey || e.metaKey)) {
+        hint.hidden = false; clearTimeout(hideT); hideT = setTimeout(() => { hint.hidden = true; }, 1200);
+        return;
+      }
+      e.preventDefault(); hint.hidden = true;
+      if (busy) return; busy = true; setTimeout(() => { busy = false; }, 60);
+      const step = Math.max(-1, Math.min(1, -e.deltaY / (e.deltaMode === 1 ? 3 : 100)));
+      const z = Math.max(state.map.getMinZoom(), Math.min(state.map.getMaxZoom(), state.map.getZoom() + step));
+      state.map.setZoomAround(state.map.mouseEventToContainerPoint(e), z);
+    }, {passive: false});
+  }
+
   function initMap() {
     if (typeof L === 'undefined') { $('map').textContent = 'Map library unavailable: the concert list below is still complete.'; return; }
-    state.map = L.map('map', {scrollWheelZoom: false, minZoom: 4, maxZoom: 16, zoomControl: false}).setView([42.2, 12.6], 6);
+    state.map = L.map('map', {scrollWheelZoom: false, touchZoom: true, zoomSnap: 0.25, minZoom: 4, maxZoom: 16, zoomControl: false}).setView([42.2, 12.6], 6);
     L.control.zoom({position: 'bottomright'}).addTo(state.map);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(state.map);
     state.layer = L.layerGroup().addTo(state.map);
     state.map.on('click', () => { $('drawer').hidden = true; });
+    bindCtrlWheelZoom();
   }
 
   async function start() {

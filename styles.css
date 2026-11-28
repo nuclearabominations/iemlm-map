@@ -75,6 +75,7 @@ button,select,input{font:inherit;color:inherit}
 .map-statbar strong{display:block;font-family:var(--display);font-weight:400;font-size:18px;line-height:1}
 .map-statbar span{font-size:8px;text-transform:uppercase}
 .map-statbar .g-death strong{color:#e05555}.map-statbar .g-thrash strong{color:#aaa}.map-statbar .g-grind strong{color:var(--g-grind)}
+.zoom-hint{position:absolute;z-index:700;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(16,16,16,.85);color:#fff;padding:10px 16px;font-size:13px;pointer-events:none}
 .venue-marker{border-radius:50%;border:2px solid var(--ink);opacity:.9;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
 .leaflet-popup-content{font-family:var(--type)}
 .venue-drawer{position:absolute;z-index:600;top:0;right:0;bottom:0;width:min(400px,100%);background:var(--paper-2);border-left:4px solid var(--ink);overflow-y:auto;padding:18px 18px 24px;box-shadow:-6px 0 0 rgba(87,9,9,.25)}
