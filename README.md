@@ -40,3 +40,9 @@ Two manual workflows. Working files (genre index, raw Setlist.fm cache, candidat
 Every row is `candidate_unverified`. Verification against direct sources happens afterwards; only verified rows reach the Events sheet on Drive. Genre authority: Metal Archives for metal; for harsh noise / power electronics (not covered by Metal Archives) label, Discogs or Bandcamp pages.
 
 Requires the repository secret `SETLISTFM_API_KEY`. Limits respected: Setlist.fm < 2 req/s, MusicBrainz 1 req/s.
+
+### Pre-verification
+
+`harvester/known_events.json` lists the artists already in Events (with their canonical genre) and the date/artist pairs already recorded. Each candidate gets a `precheck` value:
+`already_in_events` (skip), `known_artist` (genre pre-filled from Events, only date and venue to confirm) or `new_artist` (full check).
+Refresh the file from the Events sheet after each batch of promotions.

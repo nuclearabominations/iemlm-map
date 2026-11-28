@@ -15,6 +15,7 @@ v2 changes
 Usage:  SETLISTFM_API_KEY=... python3 -u harvester/harvest_setlistfm.py --year 2024
 """
 import argparse
+import collections
 import datetime as dt
 import gzip
 import json
@@ -32,6 +33,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 OUT_DIR, CACHE = ROOT / "out", ROOT / "cache"
 INDEX_FILE, TAGS_FILE = CACHE / "extreme_index.json", CACHE / "artist_genres.json"
 KNOWN_VENUES = ROOT / "known_venues.json"
+KNOWN_EVENTS = ROOT / "known_events.json"  # artists and date/artist keys already in Events (refresh after promotions)
 SETLIST_API = "https://api.setlist.fm/rest/1.0/search/setlists"
 MB_API = "https://musicbrainz.org/ws/2/artist/{mbid}?inc=tags+genres&fmt=json"
 USER_AGENT = "IEMLM-harvester/2.0 (https://map.nuclearabominations.com)"
@@ -127,10 +129,29 @@ def load_json(path, default):
     return json.loads(path.read_text()) if path.exists() else default
 
 
-def classify_rows(rows, index, tag_cache, known, lookup=None):
+def precheck(r, events):
+    """Pre-verification against Events: duplicate, known artist (genre pre-filled) or new artist."""
+    n = norm(r["artist"])
+    a = events["artists"].get(n)
+    if f'{r["date"]}|{n}' in events["keys"]:
+        r.update(precheck="already_in_events")
+    elif a:
+        r.update(precheck="known_artist", events_genre_primary=a["genre_primary"],
+                 events_genre_secondary=a["genre_secondary"], events_count=a["events"])
+    else:
+        r.update(precheck="new_artist")
+    return r
+
+
+def classify_rows(rows, index, tag_cache, known, lookup=None, events=None):
     """Split deduplicated setlist rows into candidates. `lookup(mbid)` may fetch missing tags."""
+    events = events or {"artists": {}, "keys": set()}
     candidates, venue_pool = [], []
     for r in rows:
+        if norm(r["artist"]) in events["artists"]:  # already judged extreme in Events: strongest signal
+            r.update(genre_signal="events_artist", proposed_genre=events["artists"][norm(r["artist"])]["genre_primary"])
+            candidates.append(r)
+            continue
         bucket = index.get(r["artist_mbid"]) or classify(tag_cache.get(r["artist_mbid"]) or [])
         if bucket:
             r.update(genre_signal="musicbrainz_tags", proposed_genre=bucket)
@@ -152,6 +173,9 @@ def classify_rows(rows, index, tag_cache, known, lookup=None):
             continue
         r.update(genre_signal="venue_context" if tags == [] else "venue_context_pending", proposed_genre="")
         candidates.append(r)
+    for r in candidates:
+        precheck(r, events)
+    stats["precheck"] = dict(collections.Counter(r["precheck"] for r in candidates))
     return candidates, stats
 
 
@@ -204,6 +228,8 @@ def main():
     # 2. Classification.
     index, tag_cache = load_json(INDEX_FILE, {}), load_json(TAGS_FILE, {})
     known = {tuple(v) for v in load_json(KNOWN_VENUES, [])}
+    ev = load_json(KNOWN_EVENTS, {"artists": {}, "events": []})
+    events = {"artists": ev["artists"], "keys": set(ev["events"])}
     seen, rows = set(), []
     for day_rows in raw["days"].values():
         for r in day_rows:
@@ -212,7 +238,7 @@ def main():
                 seen.add(k)
                 rows.append(r)
     lookup = lambda mbid: mb_tags(mbid, tag_cache) if elapsed() < args.time_budget_min else None
-    candidates, stats = classify_rows(rows, index, tag_cache, known, lookup)
+    candidates, stats = classify_rows(rows, index, tag_cache, known, lookup, events)
     TAGS_FILE.write_text(json.dumps(tag_cache, ensure_ascii=False, sort_keys=True))
 
     out = {
@@ -220,7 +246,7 @@ def main():
         "harvested_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "days_downloaded": len(raw["days"]), "days_in_year": days_total,
         "download_complete": len(raw["days"]) >= days_total, "setlists": len(rows),
-        "index_size": len(index), "mb_lookups": stats["lookups"], "pending_lookups": stats["pending"],
+        "index_size": len(index), "precheck": stats["precheck"], "mb_lookups": stats["lookups"], "pending_lookups": stats["pending"],
         "candidates": sorted(candidates, key=lambda r: (r["date"], r["venue"], r["artist"])),
     }
     (OUT_DIR / f"IT-{args.year}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
