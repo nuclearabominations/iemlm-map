@@ -33,6 +33,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 OUT_DIR, CACHE = ROOT / "out", ROOT / "cache"
 INDEX_FILE, TAGS_FILE = CACHE / "extreme_index.json", CACHE / "artist_genres.json"
 KNOWN_VENUES = ROOT / "known_venues.json"
+VENUE_SHARE = 0.5
 KNOWN_EVENTS = ROOT / "known_events.json"  # artists and date/artist keys already in Events (refresh after promotions)
 SETLIST_API = "https://api.setlist.fm/rest/1.0/search/setlists"
 MB_API = "https://musicbrainz.org/ws/2/artist/{mbid}?inc=tags+genres&fmt=json"
@@ -158,7 +159,11 @@ def classify_rows(rows, index, tag_cache, known, lookup=None, events=None):
             candidates.append(r)
         else:
             venue_pool.append(r)
-    extreme_venues = known | {(norm(r["venue"]), norm(r["city"])) for r in candidates}
+    # Venue signal only where extreme bands are at least half of that year's shows (2024 test: 2,088 -> ~280 rows).
+    vkey = lambda r: (norm(r["venue"]), norm(r["city"]))
+    total = collections.Counter(vkey(r) for r in rows)
+    extreme = collections.Counter(vkey(r) for r in candidates)
+    extreme_venues = {v for v, n in extreme.items() if n >= 2 and n / total[v] >= VENUE_SHARE}
     stats = {"lookups": 0, "pending": 0}
     for r in venue_pool:
         if (norm(r["venue"]), norm(r["city"])) not in extreme_venues:
